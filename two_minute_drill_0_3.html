@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two-Minute Drill v0.3</title>
+<style>
+  :root {
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f5f4ef;
+    --color-background-tertiary: #ebe9e0;
+    --color-text-primary: #1a1a1a;
+    --color-text-secondary: #555;
+    --color-text-tertiary: #888;
+    --color-border-tertiary: rgba(0,0,0,0.15);
+    --color-border-secondary: rgba(0,0,0,0.3);
+    --color-border-primary: rgba(0,0,0,0.4);
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); background: var(--color-background-tertiary); color: var(--color-text-primary); min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 680px; margin: 0 auto; }
+  .sim { padding: 1rem 0; }
+
+  .pregame, .draft-panel { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); border: 0.5px solid var(--color-border-tertiary); padding: 2rem 1.5rem; text-align: center; margin-bottom: 1rem; position: relative; overflow: hidden; }
+  .pregame::before, .draft-panel::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #0C447C, #378ADD, #0C447C); }
+  .pregame-eyebrow, .draft-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--color-text-tertiary); margin-bottom: 10px; font-weight: 500; }
+  .pregame-title, .draft-title { font-size: 32px; font-weight: 500; margin-bottom: 6px; letter-spacing: -0.02em; }
+  .pregame-sub, .draft-sub { font-size: 14px; color: var(--color-text-secondary); margin-bottom: 1.5rem; line-height: 1.5; }
+  .pregame-matchup { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 1.5rem; }
+  .team-pill { padding: 8px 16px; border-radius: var(--border-radius-md); font-size: 14px; font-weight: 500; }
+  .team-you { background: #E6F1FB; color: #0C447C; }
+  .team-them { background: #FCEBEB; color: #791F1F; }
+  .vs-divider { font-size: 12px; color: var(--color-text-tertiary); letter-spacing: 0.1em; }
+  .pregame-situation { display: inline-flex; flex-direction: column; gap: 6px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 12px 20px; margin-bottom: 1.5rem; font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; text-align: left; }
+  .situation-line { display: flex; justify-content: space-between; gap: 20px; }
+  .situation-key { color: var(--color-text-tertiary); }
+  .situation-val { font-weight: 500; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .btn-start { padding: 14px 32px; border-radius: var(--border-radius-md); border: 0.5px solid #378ADD; background: #0C447C; color: white; font-size: 15px; font-weight: 500; cursor: pointer; }
+  .btn-start:hover { background: #185FA5; }
+  .btn-start:disabled { opacity: 0.4; cursor: default; }
+
+  /* --- DRAFT --- */
+  .draft-section { margin-bottom: 1.25rem; text-align: left; }
+  .draft-section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-tertiary); margin-bottom: 8px; font-weight: 500; padding-left: 4px; }
+  .draft-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .player-card { padding: 14px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); cursor: pointer; text-align: left; transition: border-color 0.1s, background 0.1s; }
+  .player-card:hover { background: var(--color-background-secondary); border-color: var(--color-border-primary); }
+  .player-card.selected { border: 2px solid #0C447C; background: #E6F1FB; padding: 13px; }
+  .player-name { font-weight: 500; font-size: 14px; margin-bottom: 2px; color: var(--color-text-primary); }
+  .player-pos { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-tertiary); margin-bottom: 10px; font-weight: 500; }
+  .player-traits { list-style: none; padding: 0; margin: 0; }
+  .player-traits li { font-size: 12px; color: var(--color-text-secondary); line-height: 1.5; padding: 3px 0; display: flex; align-items: flex-start; gap: 6px; }
+  .trait-good { color: #27500A; }
+  .trait-bad { color: #791F1F; }
+  .trait-neutral { color: var(--color-text-secondary); }
+  .trait-dot { display: inline-block; width: 4px; height: 4px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+  .trait-dot.good { background: #639922; }
+  .trait-dot.bad { background: #E24B4A; }
+  .trait-dot.neutral { background: var(--color-border-secondary); }
+
+  .roster-pill-row { display: flex; gap: 8px; justify-content: center; margin-bottom: 1rem; flex-wrap: wrap; }
+  .roster-pill { padding: 6px 12px; border-radius: var(--border-radius-md); background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); font-size: 12px; color: var(--color-text-secondary); }
+  .roster-pill .pos { color: var(--color-text-tertiary); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 6px; }
+  .roster-pill .nm { font-weight: 500; color: var(--color-text-primary); }
+
+  .record-strip { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 8px 14px; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--color-text-secondary); }
+  .record-left { display: flex; gap: 16px; align-items: center; }
+  .record-stat { display: flex; align-items: baseline; gap: 4px; }
+  .record-val { font-weight: 500; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .record-lbl { color: var(--color-text-tertiary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .record-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-border-secondary); }
+  .record-dot.win { background: #639922; }
+  .record-dot.tie { background: #BA7517; }
+  .record-dot.loss { background: #E24B4A; }
+  .record-dots { display: flex; gap: 3px; }
+  .btn-record-reset { font-size: 10px; color: var(--color-text-tertiary); background: transparent; border: none; cursor: pointer; text-decoration: underline; }
+
+  /* --- SCOREBOARD --- */
+  .scoreboard { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); border: 0.5px solid var(--color-border-tertiary); padding: 1rem 1.25rem; margin-bottom: 1rem; position: relative; transition: background 0.2s; }
+  .scoreboard::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: #0C447C; border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0; }
+  .scoreboard.flash-bad { animation: flashBad 0.6s ease-out; }
+  .scoreboard.flash-good { animation: flashGood 0.6s ease-out; }
+  @keyframes flashBad { 0% { background: var(--color-background-secondary); } 25% { background: #FCEBEB; } 100% { background: var(--color-background-secondary); } }
+  @keyframes flashGood { 0% { background: var(--color-background-secondary); } 25% { background: #EAF3DE; } 100% { background: var(--color-background-secondary); } }
+  .sb-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .clock { font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+  .clock.urgent { color: #A32D2D; animation: urgentPulse 1s ease-in-out infinite; }
+  @keyframes urgentPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+  .clock-label { font-size: 10px; color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; }
+  .score-box { text-align: right; }
+  .score-line { display: flex; align-items: baseline; gap: 10px; justify-content: flex-end; }
+  .score-team { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-tertiary); font-weight: 500; }
+  .score-num { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; min-width: 24px; text-align: right; }
+  .score-you .score-num { color: #0C447C; }
+  .score-them .score-num { color: #791F1F; }
+  .score-diff { font-size: 11px; color: var(--color-text-tertiary); margin-top: 4px; font-style: italic; }
+  .down-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .down-bar-left { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: var(--border-radius-md); font-weight: 500; }
+  .badge-down { background: #E6F1FB; color: #0C447C; }
+  .badge-field { background: #FAEEDA; color: #633806; }
+  .badge-to { background: #EEEDFE; color: #3C3489; }
+  .badge-sit { background: #F0ECE1; color: #5A4A1E; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .btn-restart-small { font-size: 11px; padding: 4px 10px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-tertiary); background: var(--color-background-primary); color: var(--color-text-secondary); cursor: pointer; font-weight: 500; }
+
+  .field-viz { height: 12px; background: #EAF3DE; border: 0.5px solid #C0DD97; border-radius: var(--border-radius-md); position: relative; margin-bottom: 1rem; overflow: hidden; }
+  .field-viz::before, .field-viz::after { content: ''; position: absolute; top: 0; bottom: 0; width: 12px; }
+  .field-viz::before { left: 0; background: #C0DD97; }
+  .field-viz::after { right: 0; background: #F7C1C1; }
+  .field-midline { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(0,0,0,0.15); }
+  .field-marker { position: absolute; top: -2px; bottom: -2px; width: 4px; background: #0C447C; border-radius: 2px; transition: left 0.15s linear; box-shadow: 0 0 0 2px rgba(12, 68, 124, 0.2); }
+
+  .play-log { font-size: 13px; color: var(--color-text-secondary); min-height: 60px; line-height: 1.6; margin-bottom: 1rem; padding: 0.75rem 1rem; background: var(--color-background-primary); border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-tertiary); }
+  .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-tertiary); margin-bottom: 8px; font-weight: 500; }
+
+  /* --- PLAY CARDS --- */
+  .play-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .play-btn { padding: 12px 14px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); font-size: 14px; cursor: pointer; text-align: left; transition: background 0.1s, border-color 0.1s; }
+  .play-btn:hover { background: var(--color-background-secondary); border-color: var(--color-border-primary); }
+  .play-btn:active { transform: scale(0.98); }
+  .play-btn:disabled { opacity: 0.35; cursor: default; }
+  .play-btn.run { border-left: 3px solid #BA7517; border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0; }
+  .play-btn.pass { border-left: 3px solid #0C447C; border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0; }
+  .play-btn .play-name { font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .play-type-tag { font-size: 9px; padding: 1px 5px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }
+  .tag-run { background: #FAEEDA; color: #633806; }
+  .tag-pass { background: #E6F1FB; color: #0C447C; }
+  .play-btn .play-mods { margin-top: 4px; }
+  .play-btn .play-mods li { list-style: none; font-size: 10px; line-height: 1.4; padding: 1px 0; }
+
+  .kick-btn-row { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 8px; }
+  .kick-btn { padding: 12px 14px; border-radius: var(--border-radius-md); border: 0.5px solid #D85A30; background: var(--color-background-primary); color: #993C1D; font-size: 13px; cursor: pointer; text-align: left; font-weight: 500; }
+  .kick-btn:hover { background: #FAECE7; }
+  .kick-btn:disabled { opacity: 0.35; cursor: default; border-color: var(--color-border-tertiary); color: var(--color-text-tertiary); }
+  .kick-btn .kick-desc { font-size: 11px; font-weight: 400; color: var(--color-text-tertiary); margin-top: 2px; }
+
+  .fourth-down-badge { display: inline-block; font-size: 10px; padding: 3px 10px; border-radius: var(--border-radius-md); background: #FCEBEB; color: #791F1F; font-weight: 500; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .timeout-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+  .timeout-btn { flex: 1; padding: 8px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-tertiary); background: var(--color-background-primary); color: var(--color-text-secondary); font-size: 12px; cursor: pointer; }
+  .timeout-btn:disabled { opacity: 0.35; cursor: default; }
+
+  /* --- SPLASH --- */
+  .result-splash { font-size: 15px; font-weight: 500; text-align: center; padding: 0.7rem; border-radius: var(--border-radius-md); margin-bottom: 0.75rem; transition: background 0.2s, color 0.2s; }
+  .result-good { background: #EAF3DE; color: #27500A; }
+  .result-bad { background: #FCEBEB; color: #791F1F; animation: shake 0.35s ease-in-out; }
+  .result-ok { background: #FAEEDA; color: #633806; }
+  .result-neutral { background: #E6F1FB; color: #0C447C; }
+  .result-big { background: #EEEDFE; color: #3C3489; }
+  .result-splash.ticking { background: #FAEEDA; color: #633806; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+  .gameover-panel { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); padding: 2rem 1.5rem; text-align: center; margin-bottom: 1rem; position: relative; overflow: hidden; }
+  .gameover-panel.win::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #639922; }
+  .gameover-panel.loss::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #E24B4A; }
+  .gameover-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--color-text-tertiary); margin-bottom: 8px; font-weight: 500; }
+  .gameover-headline { font-size: 26px; font-weight: 500; margin-bottom: 10px; letter-spacing: -0.01em; }
+  .gameover-headline.win { color: #27500A; }
+  .gameover-headline.loss { color: #791F1F; }
+  .gameover-final { font-size: 14px; margin-bottom: 6px; font-weight: 500; }
+  .gameover-sub { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 1.25rem; line-height: 1.5; }
+  .gameover-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .btn-reset { padding: 10px 24px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); font-size: 14px; cursor: pointer; font-weight: 500; }
+  .btn-reset.primary { background: #0C447C; color: white; border-color: #378ADD; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="sim">
+<div id="record-strip-wrap"></div>
+<div id="app"></div>
+</div>
+</div>
+
+<script>
+// ============================================================================
+// TWO-MINUTE DRILL v0.3 — plays, players, draft, animations
+// ============================================================================
+
+// ---- Animation timing ----
+const TICK_MS = 50;            // ms per yard during the tick animation
+const PRE_TICK_PAUSE_MS = 400; // pause after outcome announce before ticking starts
+const FAIL_SPLASH_HOLD_MS = 600; // hold on fail splash before advancing
+
+// ---- Situation classifier ----
+function classifySituation(down, distance, yardline) {
+  const yl100 = 100 - yardline;
+  const zone = yl100 < 5 ? 'inside_5' : yl100 <= 20 ? 'rz' : 'bw20s';
+  if (zone === 'inside_5') return { zone, sit: 'inside_5' };
+  let sit;
+  if (down === 1)                                       sit = '1st_10';
+  else if (down === 2 && distance <= 3)                 sit = '2nd_short';
+  else if (down === 2 && distance <= 8)                 sit = '2nd_medium';
+  else if (down === 2)                                  sit = '2nd_long';
+  else if (down === 3 && distance <= 3)                 sit = '3rd_short';
+  else if (down === 3 && distance <= 8)                 sit = '3rd_medium';
+  else if (down === 3)                                  sit = '3rd_long';
+  else if (down === 4 && distance <= 3)                 sit = '3rd_short';
+  else if (down === 4 && distance <= 8)                 sit = '3rd_medium';
+  else                                                  sit = '3rd_long';
+  return { zone, sit };
+}
+
+// ---- Base pass/fail rates ----
+const PASS_FAIL_RATES = {
+  pass: {
+    bw20s: { '1st_10':0.586, '2nd_short':0.680, '2nd_medium':0.569, '2nd_long':0.548, '3rd_short':0.643, '3rd_medium':0.538, '3rd_long':0.506 },
+    rz:    { '1st_10':0.470, '2nd_short':0.481, '2nd_medium':0.452, '2nd_long':0.462, '3rd_short':0.450, '3rd_medium':0.457, '3rd_long':0.382 },
+    inside_5: { 'inside_5':0.356 },
+  },
+  run: {
+    bw20s: { '1st_10':0.393, '2nd_short':0.655, '2nd_medium':0.493, '2nd_long':0.384, '3rd_short':0.678, '3rd_medium':0.374, '3rd_long':0.221 },
+    rz:    { '1st_10':0.352, '2nd_short':0.500, '2nd_medium':0.462, '2nd_long':0.228, '3rd_short':0.618, '3rd_medium':0.419, '3rd_long':0.071 },
+    inside_5: { 'inside_5':0.482 },
+  },
+};
+
+const TD_RATE = {
+  bw20s: { '1st_10':0.0249, '2nd_short':0.0178, '2nd_medium':0.0200, '2nd_long':0.0283, '3rd_short':0.0243, '3rd_medium':0.0340, '3rd_long':0.0307 },
+  rz:    { '1st_10':0.245,  '2nd_short':0.406,  '2nd_medium':0.429,  '2nd_long':0.289,  '3rd_short':0.194,  '3rd_medium':0.481,  '3rd_long':0.313 },
+  inside_5: { 'inside_5':0.919 },
+};
+
+const PASS_FAIL_BREAKDOWN = {
+  bw20s: {
+    '1st_10':     { incompletion:0.796, interception:0.0775, sack:0.113,  sack_fumble:0.0132, scramble:0 },
+    '2nd_long':   { incompletion:0.761, interception:0.0918, sack:0.128,  sack_fumble:0.0192, scramble:0 },
+    '2nd_medium': { incompletion:0.798, interception:0.0605, sack:0.128,  sack_fumble:0.0133, scramble:0 },
+    '2nd_short':  { incompletion:0.797, interception:0.0668, sack:0.117,  sack_fumble:0.0191, scramble:0 },
+    '3rd_long':   { incompletion:0.720, interception:0.116,  sack:0.148,  sack_fumble:0.0159, scramble:0 },
+    '3rd_medium': { incompletion:0.805, interception:0.0645, sack:0.120,  sack_fumble:0.0102, scramble:0 },
+    '3rd_short':  { incompletion:0.844, interception:0.0651, sack:0.0847, sack_fumble:0.0033, scramble:0.0033 },
+  },
+  rz: {
+    '1st_10':     { incompletion:0.880, interception:0.0346, sack:0.0783, sack_fumble:0.0069, scramble:0 },
+    '2nd_long':   { incompletion:0.820, interception:0.0761, sack:0.083,  sack_fumble:0.0208, scramble:0 },
+    '2nd_medium': { incompletion:0.835, interception:0.0658, sack:0.0905, sack_fumble:0.0082, scramble:0 },
+    '2nd_short':  { incompletion:0.833, interception:0.0833, sack:0.0833, sack_fumble:0,      scramble:0 },
+    '3rd_long':   { incompletion:0.809, interception:0.0925, sack:0.0751, sack_fumble:0.0231, scramble:0 },
+    '3rd_medium': { incompletion:0.791, interception:0.0498, sack:0.139,  sack_fumble:0.0199, scramble:0 },
+    '3rd_short':  { incompletion:0.869, interception:0.0476, sack:0.0833, sack_fumble:0,      scramble:0 },
+  },
+  inside_5: {
+    'inside_5':   { incompletion:0.881, interception:0.0552, sack:0.0497, sack_fumble:0.0138, scramble:0 },
+  },
+};
+
+const SACK_YARDS = -7;
+
+// Yardage distributions carry over from v0.2 — abbreviated here for space, but full fidelity
+const COMPLETION_YARDS_BW_20S = {
+  '1st_10': [[-24,0.0002],[-14,0.0002],[-11,0.0002],[-7,0.0009],[-6,0.0005],[-5,0.0011],[-4,0.0018],[-3,0.0023],[-2,0.0044],[-1,0.0064],[0,0.0096],[1,0.0188],[2,0.0277],[3,0.0341],[4,0.058],[5,0.0667],[6,0.0678],[7,0.0747],[8,0.0717],[9,0.0852],[10,0.0378],[11,0.0625],[12,0.0422],[13,0.0383],[14,0.0351],[15,0.03],[16,0.0218],[17,0.0241],[18,0.0179],[19,0.0229],[20,0.0204],[21,0.0142],[22,0.0105],[23,0.0128],[24,0.0105],[25,0.0087],[26,0.0057],[27,0.0041],[28,0.005],[29,0.0039],[30,0.0044],[31,0.0023],[32,0.0034],[33,0.0021],[34,0.0021],[35,0.0021],[36,0.0032],[37,0.0025],[38,0.0032],[39,0.0023],[40,0.0009],[41,0.0016],[42,0.0011],[43,0.0007],[44,0.0007],[45,0.0002],[46,0.0009],[48,0.0009],[49,0.0009],[50,0.0005],[51,0.0005],[52,0.0007],[53,0.0002],[54,0.0005],[56,0.0002],[57,0.0002],[58,0.0002],[64,0.0002],[69,0.0002],[76,0.0002]],
+  '2nd_long': [[-7,0.0005],[-5,0.001],[-4,0.0025],[-3,0.005],[-2,0.0025],[-1,0.0045],[0,0.0111],[1,0.0166],[2,0.0216],[3,0.0377],[4,0.0442],[5,0.0538],[6,0.0613],[7,0.0679],[8,0.0639],[9,0.0714],[10,0.0427],[11,0.0649],[12,0.0478],[13,0.0407],[14,0.0332],[15,0.0287],[16,0.0347],[17,0.0226],[18,0.0241],[19,0.0312],[20,0.0201],[21,0.0161],[22,0.0186],[23,0.0131],[24,0.0106],[25,0.0116],[26,0.009],[27,0.0101],[28,0.0106],[29,0.006],[30,0.0045],[31,0.005],[32,0.0035],[33,0.0015],[34,0.0045],[35,0.003],[36,0.002],[37,0.002],[38,0.001],[39,0.002],[40,0.001],[41,0.001],[42,0.0015],[44,0.0005],[47,0.001],[49,0.001],[50,0.001],[52,0.0005],[53,0.0005],[57,0.0005],[68,0.0005]],
+  '2nd_medium': [[-6,0.0011],[-5,0.0034],[-4,0.0023],[-3,0.0023],[-2,0.0023],[-1,0.0068],[0,0.0056],[1,0.0113],[2,0.0327],[3,0.0508],[4,0.053],[5,0.0824],[6,0.0722],[7,0.0982],[8,0.0564],[9,0.0564],[10,0.0666],[11,0.0497],[12,0.044],[13,0.035],[14,0.0305],[15,0.0293],[16,0.0237],[17,0.0305],[18,0.0395],[19,0.0214],[20,0.0135],[21,0.0181],[22,0.0102],[23,0.0102],[24,0.0034],[25,0.0056],[26,0.0023],[27,0.0034],[29,0.0011],[30,0.0011],[31,0.0011],[32,0.0034],[33,0.0011],[35,0.0011],[37,0.0045],[38,0.0023],[39,0.0023],[40,0.0034],[43,0.0011],[45,0.0011],[47,0.0023]],
+  '2nd_short': [[-7,0.0019],[-4,0.0056],[-3,0.0019],[-2,0.0075],[-1,0.0075],[0,0.0075],[1,0.0264],[2,0.0358],[3,0.0169],[4,0.0659],[5,0.1036],[6,0.0716],[7,0.0866],[8,0.0546],[9,0.0734],[10,0.0471],[11,0.0603],[12,0.0395],[13,0.0226],[14,0.0282],[15,0.0188],[16,0.0282],[17,0.0132],[18,0.0226],[19,0.0151],[20,0.0245],[21,0.0075],[22,0.0075],[23,0.0094],[24,0.0113],[25,0.0094],[26,0.0056],[27,0.0094],[28,0.0094],[29,0.0019],[30,0.0113],[31,0.0019],[32,0.0038],[33,0.0038],[34,0.0019],[35,0.0019],[40,0.0038],[42,0.0019],[43,0.0038],[46,0.0019],[48,0.0019],[50,0.0019],[53,0.0019]],
+  '3rd_long': [[-20,0.0012],[-8,0.0012],[-5,0.0024],[-4,0.0012],[-3,0.0012],[-2,0.0012],[-1,0.0024],[0,0.0107],[1,0.0083],[2,0.0143],[3,0.0238],[4,0.0333],[5,0.0369],[6,0.0583],[7,0.0488],[8,0.0595],[9,0.0702],[10,0.0559],[11,0.069],[12,0.0654],[13,0.038],[14,0.0333],[15,0.0476],[16,0.044],[17,0.0309],[18,0.0392],[19,0.0214],[20,0.0273],[21,0.0178],[22,0.0226],[23,0.0119],[24,0.0178],[25,0.0107],[26,0.0059],[27,0.0095],[28,0.0059],[29,0.0059],[30,0.0036],[31,0.0036],[32,0.0024],[33,0.0036],[34,0.0036],[36,0.0024],[37,0.0024],[38,0.0012],[39,0.0012],[40,0.0012],[42,0.0036],[43,0.0036],[44,0.0012],[45,0.0012],[46,0.0024],[49,0.0012],[50,0.0012],[51,0.0012],[54,0.0012],[55,0.0012],[57,0.0012],[61,0.0012]],
+  '3rd_medium': [[-4,0.0032],[-3,0.0032],[-2,0.0049],[-1,0.0065],[0,0.0065],[1,0.0243],[2,0.0259],[3,0.0485],[4,0.0485],[5,0.0663],[6,0.0712],[7,0.0728],[8,0.0874],[9,0.0647],[10,0.0663],[11,0.0372],[12,0.0405],[13,0.0421],[14,0.0356],[15,0.0372],[16,0.0162],[17,0.0275],[18,0.0259],[19,0.0194],[20,0.0097],[21,0.0162],[22,0.0178],[23,0.0162],[24,0.0081],[25,0.0065],[26,0.0016],[27,0.0032],[28,0.0049],[29,0.0065],[30,0.0049],[31,0.0016],[32,0.0032],[33,0.0016],[34,0.0049],[35,0.0016],[36,0.0032],[40,0.0016],[45,0.0016],[46,0.0016],[49,0.0016]],
+  '3rd_short': [[-5,0.0047],[-4,0.0024],[-2,0.0024],[-1,0.0118],[0,0.0189],[1,0.0142],[2,0.0378],[3,0.052],[4,0.0804],[5,0.1206],[6,0.0733],[7,0.0638],[8,0.052],[9,0.0686],[10,0.0662],[11,0.0402],[12,0.0355],[13,0.0236],[14,0.0284],[15,0.026],[16,0.0236],[17,0.0189],[18,0.0213],[19,0.0142],[20,0.0071],[21,0.0118],[22,0.0071],[23,0.0024],[24,0.0047],[25,0.0095],[26,0.0071],[27,0.0047],[28,0.0024],[29,0.0047],[30,0.0024],[31,0.0047],[32,0.0024],[33,0.0095],[34,0.0024],[38,0.0071],[39,0.0047],[42,0.0024],[47,0.0024]],
+};
+
+const COMPLETION_YARDS_RZ = {
+  '1st_10': [[-5,0.0032],[-4,0.0096],[-2,0.0096],[-1,0.0193],[0,0.0322],[1,0.0418],[2,0.0547],[3,0.0611],[4,0.0868],[5,0.1254],[6,0.09],[7,0.09],[8,0.0932],[9,0.1061],[10,0.0354],[11,0.0257],[12,0.0257],[13,0.0225],[14,0.0257],[15,0.0096],[16,0.0129],[17,0.0096],[18,0.0032],[19,0.0064]],
+  '2nd_long': [[-6,0.0104],[-5,0.0052],[-3,0.0156],[-2,0.026],[-1,0.0156],[0,0.0104],[1,0.026],[2,0.0365],[3,0.0521],[4,0.0833],[5,0.1354],[6,0.099],[7,0.0677],[8,0.0833],[9,0.0885],[10,0.0625],[11,0.0312],[12,0.0417],[13,0.0365],[14,0.0156],[15,0.0312],[16,0.0052],[17,0.0052],[19,0.0156]],
+  '2nd_medium': [[-4,0.008],[-3,0.008],[-2,0.008],[-1,0.016],[0,0.032],[1,0.04],[2,0.088],[3,0.08],[4,0.144],[5,0.072],[6,0.112],[7,0.104],[8,0.104],[9,0.024],[10,0.056],[11,0.04],[12,0.032],[14,0.008],[16,0.008],[17,0.016]],
+  '2nd_short': [[0,0.0263],[1,0.0263],[2,0.0789],[3,0.0526],[4,0.1842],[5,0.1579],[6,0.0526],[7,0.0789],[8,0.1053],[9,0.0263],[10,0.1053],[11,0.0526],[13,0.0263],[14,0.0263]],
+  '3rd_long': [[-2,0.0127],[-1,0.0253],[0,0.0127],[1,0.0127],[2,0.0253],[3,0.038],[4,0.0759],[5,0.1139],[6,0.0127],[7,0.0886],[8,0.1392],[9,0.0886],[10,0.0506],[11,0.1266],[12,0.0253],[13,0.038],[14,0.038],[15,0.0253],[16,0.0506]],
+  '3rd_medium': [[-8,0.0104],[-5,0.0104],[-1,0.0104],[0,0.0104],[1,0.0417],[2,0.0312],[3,0.0833],[4,0.0625],[5,0.2292],[6,0.1562],[7,0.0729],[8,0.0729],[9,0.0833],[10,0.0417],[11,0.0104],[12,0.0312],[13,0.0104],[14,0.0104],[15,0.0208]],
+  '3rd_short': [[-2,0.0172],[-1,0.0172],[0,0.0172],[1,0.0862],[2,0.0862],[3,0.1379],[4,0.1552],[5,0.0862],[6,0.1207],[7,0.1207],[8,0.0517],[10,0.069],[11,0.0172],[16,0.0172]],
+};
+
+const COMPLETION_YARDS_INSIDE_5 = { 'inside_5': [[-3,0.1304],[-2,0.0435],[-1,0.087],[0,0.087],[1,0.2174],[2,0.2609],[3,0.1739]] };
+
+const RUN_YARDS_SUCCESS_BW_20S = {
+  '1st_10': [[-2,0.0026],[-1,0.018],[0,0.0052],[2,0.0155],[3,0.0309],[4,0.0387],[5,0.1443],[6,0.1005],[7,0.0928],[8,0.1057],[9,0.0876],[10,0.0232],[11,0.0644],[12,0.067],[13,0.0412],[14,0.0232],[15,0.018],[16,0.0155],[17,0.0155],[18,0.0103],[19,0.0155],[20,0.0077],[21,0.0077],[22,0.0052],[24,0.0052],[27,0.0026],[29,0.0052],[32,0.0026],[33,0.0026],[34,0.0026],[35,0.0026],[36,0.0077],[37,0.0052],[41,0.0026],[43,0.0026],[47,0.0026]],
+  '2nd_long': [[-1,0.0075],[0,0.0075],[1,0.0226],[2,0.0075],[3,0.0301],[4,0.0376],[5,0.1203],[6,0.0977],[7,0.0752],[8,0.0677],[9,0.0977],[10,0.0301],[11,0.0902],[12,0.0526],[13,0.0526],[14,0.0226],[15,0.0301],[16,0.0526],[17,0.0075],[18,0.015],[19,0.0075],[20,0.015],[22,0.0075],[27,0.0075],[28,0.0075],[32,0.0226],[58,0.0075]],
+  '2nd_medium': [[2,0.0202],[3,0.1111],[4,0.1818],[5,0.1111],[6,0.0606],[7,0.1212],[8,0.0808],[9,0.0404],[10,0.0404],[11,0.0303],[12,0.0101],[13,0.0303],[14,0.0303],[15,0.0101],[16,0.0202],[18,0.0202],[20,0.0101],[24,0.0101],[25,0.0101],[28,0.0202],[29,0.0101],[39,0.0101],[41,0.0101]],
+  '2nd_short': [[0,0.0069],[1,0.0069],[2,0.0897],[3,0.1379],[4,0.131],[5,0.1241],[6,0.0828],[7,0.0414],[8,0.0276],[9,0.0621],[10,0.0759],[11,0.0345],[12,0.0207],[13,0.0414],[14,0.0207],[15,0.0138],[17,0.0138],[18,0.0069],[19,0.0069],[20,0.0069],[24,0.0069],[26,0.0069],[28,0.0069],[30,0.0069],[33,0.0069],[45,0.0069],[55,0.0069]],
+  '3rd_long': [[-4,0.0294],[-3,0.0294],[-1,0.0294],[0,0.0294],[1,0.0588],[2,0.0588],[3,0.1176],[6,0.0294],[7,0.0294],[8,0.0294],[10,0.0882],[11,0.0294],[13,0.0294],[14,0.0882],[15,0.0294],[17,0.0588],[19,0.0588],[22,0.0588],[23,0.0294],[27,0.0588],[30,0.0294]],
+  '3rd_medium': [[1,0.0323],[2,0.0645],[3,0.0645],[5,0.0968],[6,0.129],[7,0.1613],[8,0.0323],[9,0.129],[10,0.129],[11,0.0323],[14,0.0323],[16,0.0323],[22,0.0323],[32,0.0323]],
+  '3rd_short': [[-3,0.0043],[-1,0.0043],[1,0.0345],[2,0.1983],[3,0.1681],[4,0.1466],[5,0.0517],[6,0.0948],[7,0.056],[8,0.0302],[9,0.0302],[10,0.0388],[11,0.0172],[12,0.0129],[13,0.0216],[14,0.0129],[15,0.0172],[16,0.0043],[17,0.0086],[18,0.0043],[20,0.0129],[21,0.0086],[24,0.0043],[26,0.0043],[38,0.0086],[44,0.0043]],
+};
+const RUN_YARDS_FAIL_BW_20S = {
+  '1st_10': [[-8,0.0017],[-6,0.005],[-5,0.005],[-4,0.0132],[-3,0.0198],[-2,0.0314],[-1,0.0876],[0,0.1273],[1,0.1421],[2,0.1322],[3,0.1273],[4,0.1256],[5,0.0479],[6,0.0347],[7,0.0248],[8,0.0149],[9,0.0298],[10,0.0033],[11,0.0033],[12,0.0066],[13,0.005],[14,0.0017],[15,0.0033],[19,0.0017],[20,0.0017],[27,0.0017],[30,0.0017]],
+  '2nd_long': [[-5,0.0047],[-4,0.0141],[-3,0.0141],[-2,0.0282],[-1,0.0563],[0,0.1315],[1,0.0798],[2,0.1643],[3,0.1549],[4,0.1221],[5,0.061],[6,0.0282],[7,0.0376],[8,0.0235],[9,0.0188],[10,0.0188],[11,0.0141],[14,0.0141],[19,0.0047],[25,0.0047],[27,0.0047]],
+  '2nd_medium': [[-6,0.0098],[-4,0.0294],[-3,0.0098],[-2,0.0294],[-1,0.049],[0,0.1765],[1,0.2255],[2,0.2157],[3,0.1373],[4,0.0392],[5,0.0686],[8,0.0098]],
+  '2nd_short': [[-6,0.0132],[-4,0.0132],[-3,0.0132],[-2,0.0263],[-1,0.0789],[0,0.3158],[1,0.1579],[2,0.1579],[3,0.0658],[4,0.0789],[5,0.0395],[7,0.0132],[8,0.0132],[29,0.0132]],
+  '3rd_long': [[-6,0.0084],[-5,0.0084],[-4,0.0084],[-2,0.0084],[-1,0.0084],[0,0.1176],[1,0.0924],[2,0.0672],[3,0.0756],[4,0.1261],[5,0.1008],[6,0.042],[7,0.0924],[8,0.0504],[9,0.0504],[10,0.0672],[11,0.0252],[12,0.0084],[13,0.0252],[16,0.0084],[18,0.0084]],
+  '3rd_medium': [[-4,0.0556],[-1,0.1111],[0,0.1111],[1,0.1296],[2,0.1111],[3,0.1111],[4,0.0926],[5,0.1111],[6,0.037],[7,0.1111],[12,0.0185]],
+  '3rd_short': [[-9,0.0091],[-4,0.0091],[-3,0.0182],[-2,0.0636],[-1,0.1273],[0,0.4182],[1,0.1091],[2,0.1],[3,0.0545],[4,0.0273],[5,0.0091],[6,0.0091],[7,0.0273],[9,0.0091],[10,0.0091]],
+};
+const RUN_YARDS_SUCCESS_RZ = {
+  '1st_10': [[3,0.0526],[4,0.0316],[5,0.1789],[6,0.2105],[7,0.1158],[8,0.0842],[9,0.0947],[10,0.0421],[11,0.0526],[12,0.0211],[13,0.0316],[14,0.0526],[15,0.0211],[19,0.0105]],
+  '2nd_long': [[-2,0.0556],[2,0.1667],[3,0.0556],[6,0.0556],[7,0.0556],[8,0.1667],[9,0.1667],[10,0.0556],[11,0.1111],[17,0.1111]],
+  '2nd_medium': [[1,0.0135],[3,0.0405],[4,0.1892],[5,0.3378],[6,0.0946],[7,0.1351],[8,0.0946],[9,0.027],[10,0.0541],[13,0.0135]],
+  '2nd_short': [[1,0.0278],[2,0.0833],[3,0.1111],[4,0.2222],[5,0.0833],[6,0.1667],[7,0.1667],[8,0.1111],[10,0.0278]],
+  '3rd_long': [[5,1]],
+  '3rd_medium': [[0,0.1111],[2,0.0556],[3,0.1667],[4,0.0556],[5,0.1667],[6,0.0556],[7,0.0556],[8,0.0556],[9,0.1667],[11,0.0556],[20,0.0556]],
+  '3rd_short': [[1,0.1111],[2,0.2222],[3,0.2222],[4,0.0952],[5,0.0952],[6,0.127],[7,0.0159],[8,0.0476],[10,0.0159],[11,0.0317],[18,0.0159]],
+};
+const RUN_YARDS_FAIL_RZ = {
+  '1st_10': [[-6,0.0057],[-4,0.0114],[-3,0.0286],[-2,0.08],[-1,0.0457],[0,0.1429],[1,0.1657],[2,0.2171],[3,0.1429],[4,0.1143],[5,0.0229],[6,0.0114],[7,0.0057],[9,0.0057]],
+  '2nd_long': [[-4,0.0164],[-3,0.0164],[-2,0.0492],[-1,0.0328],[0,0.082],[1,0.1639],[2,0.1967],[3,0.1967],[4,0.082],[5,0.082],[6,0.0656],[8,0.0164]],
+  '2nd_medium': [[-3,0.0581],[-2,0.0233],[-1,0.0233],[0,0.0698],[1,0.1512],[2,0.2558],[3,0.1977],[4,0.186],[5,0.0233],[6,0.0116]],
+  '2nd_short': [[-3,0.0556],[-2,0.0278],[-1,0.0278],[0,0.2778],[1,0.25],[2,0.2222],[3,0.1389]],
+  '3rd_long': [[-4,0.0769],[-2,0.1538],[-1,0.0769],[1,0.0769],[2,0.1538],[4,0.0769],[5,0.0769],[6,0.1538],[8,0.1538]],
+  '3rd_medium': [[-3,0.04],[-2,0.04],[-1,0.08],[0,0.16],[1,0.12],[2,0.16],[3,0.16],[4,0.08],[5,0.12],[6,0.04]],
+  '3rd_short': [[-7,0.0256],[-4,0.0256],[-3,0.0256],[-2,0.1538],[-1,0.1282],[0,0.2051],[1,0.1026],[2,0.2308],[3,0.0513],[5,0.0256],[6,0.0256]],
+};
+const RUN_YARDS_INSIDE_5_SUCCESS = { 'inside_5': [[0,0.0036],[1,0.5415],[2,0.1986],[3,0.1805],[4,0.0758]] };
+const RUN_YARDS_INSIDE_5_FAIL    = { 'inside_5': [[-12,0.0033],[-9,0.0033],[-4,0.0197],[-3,0.0361],[-2,0.0689],[-1,0.141],[0,0.5082],[1,0.1508],[2,0.0623],[3,0.0066]] };
+
+// ============================================================================
+// PLAYS
+// ============================================================================
+// Modifier semantics:
+//   srMod:       ADDITIVE to success rate (tips the scale)
+//   explosiveMult: MULTIPLICATIVE on explosive rate within success tree
+//   incompleteMult: MULTIPLICATIVE on incomplete share within fail tree
+//   sackIntMult:  MULTIPLICATIVE on sack + INT + sack_fumble share within fail tree
+//   tdMult:       MULTIPLICATIVE on TD rate within success tree
+//   forceExplosiveRate: OVERRIDE — sets explosive rate within success tree to fixed value (pre-player-mult)
+//   alwaysTD:     when the primary roll succeeds, outcome is always a TD
+// ============================================================================
+
+const PLAYS = [
+  {
+    id: 'ooonga_booonga', name: 'Ooonga Booonga Run', type: 'run',
+    desc: 'Grind it out',
+    mods: { srMod: +0.10, explosiveMult: 0.75 },
+    displayMods: [
+      { text: '+10% success rate', kind: 'good' },
+      { text: '−25% explosive rate', kind: 'bad' },
+    ],
+  },
+  {
+    id: 'savannah', name: 'Savannah Sizzler', type: 'run',
+    desc: 'Home run swing',
+    mods: { srMod: -0.20, forceExplosiveRate: 0.60 },
+    displayMods: [
+      { text: '−20% success rate', kind: 'bad' },
+      { text: '60% of successes explosive', kind: 'good' },
+    ],
+  },
+  {
+    id: 'keep_short', name: 'Keep it short', type: 'pass',
+    desc: 'Checkdown city',
+    mods: { srMod: +0.10, incompleteMult: 1.20, explosiveMult: 0.65 },
+    displayMods: [
+      { text: '+10% success rate', kind: 'good' },
+      { text: '+20% incomplete share', kind: 'bad' },
+      { text: '−35% explosive rate', kind: 'bad' },
+    ],
+  },
+  {
+    id: 'four_verts', name: 'Four Verts', type: 'pass',
+    desc: 'Everybody goes deep',
+    mods: { srMod: -0.10, sackIntMult: 1.15, explosiveMult: 1.30 },
+    displayMods: [
+      { text: '−10% success rate', kind: 'bad' },
+      { text: '+15% sack & INT rate', kind: 'bad' },
+      { text: '+30% explosive rate', kind: 'good' },
+    ],
+  },
+  {
+    id: 'go_for_it_all', name: 'Go for it all', type: 'pass',
+    desc: 'All or nothing',
+    mods: { forceSuccessRate: 0.15, alwaysTD: true },
+    displayMods: [
+      { text: '15% success rate (fixed)', kind: 'neutral' },
+      { text: 'Always a touchdown on success', kind: 'good' },
+    ],
+  },
+];
+
+// ============================================================================
+// PLAYERS
+// ============================================================================
+
+const PLAYERS = {
+  QB: [
+    {
+      id: 'gunslinger', name: 'Gunslinger Runalot', pos: 'QB',
+      mods: { srMod: -0.07, scrambleConvert: 0.20, tdMult: 1.20, explosiveMult: 1.10 },
+      traits: [
+        { text: '−7% pass success', kind: 'bad' },
+        { text: '20% of fail rolls become scrambles', kind: 'good' },
+        { text: '+20% TD rate', kind: 'good' },
+        { text: '+10% explosive passes', kind: 'good' },
+      ],
+    },
+    {
+      id: 'jack_easy', name: 'Jack Easy', pos: 'QB',
+      mods: { srMod: +0.07, tdMultBw20s: 0.80, explosiveMult: 0.80 },
+      traits: [
+        { text: '+7% pass success', kind: 'good' },
+        { text: '−20% TD rate between the 20s', kind: 'bad' },
+        { text: '−20% explosive passes', kind: 'bad' },
+      ],
+    },
+  ],
+  RB: [
+    {
+      id: 'power', name: 'Power Getyards', pos: 'RB',
+      mods: { srMod: +0.05, tdMult: 0.80, explosiveMult: 0.80 },
+      traits: [
+        { text: '+5% run success', kind: 'good' },
+        { text: '−20% TD rate', kind: 'bad' },
+        { text: '−20% explosive runs', kind: 'bad' },
+      ],
+    },
+    {
+      id: 'sprinty', name: 'Sprinty McTouchdown', pos: 'RB',
+      mods: { srMod: -0.05, tdMult: 1.20, explosiveMult: 1.20 },
+      traits: [
+        { text: '−5% run success', kind: 'bad' },
+        { text: '+20% TD rate', kind: 'good' },
+        { text: '+20% explosive runs', kind: 'good' },
+      ],
+    },
+  ],
+  WR: [
+    {
+      id: 'deepball', name: 'Deepball Gofast', pos: 'WR',
+      mods: { srMod: -0.03, tdMult: 1.125, explosiveMult: 1.125 },
+      traits: [
+        { text: '−3% pass success', kind: 'bad' },
+        { text: '+12.5% TD rate', kind: 'good' },
+        { text: '+12.5% explosive passes', kind: 'good' },
+      ],
+    },
+    {
+      id: 'catchball', name: 'Catchball Goslow', pos: 'WR',
+      mods: { srMod: +0.05, tdMult: 0.875, explosiveMult: 0.875 },
+      traits: [
+        { text: '+5% pass success', kind: 'good' },
+        { text: '−12.5% TD rate', kind: 'bad' },
+        { text: '−12.5% explosive passes', kind: 'bad' },
+      ],
+    },
+  ],
+};
+
+// ============================================================================
+// MODIFIER AGGREGATION
+// ============================================================================
+
+function buildModBundle(play, roster) {
+  // Aggregates play + relevant player modifiers for a given play call.
+  // For pass: QB + WR apply. For run: RB applies.
+  const bundle = {
+    srMod: 0, explosiveMult: 1, tdMult: 1, tdMultBw20s: 1,
+    incompleteMult: 1, sackIntMult: 1,
+    scrambleConvert: 0,
+    forceExplosiveRate: null, forceSuccessRate: null, alwaysTD: false,
+  };
+
+  const applyMods = (m) => {
+    if (!m) return;
+    if (m.srMod != null)              bundle.srMod += m.srMod;
+    if (m.explosiveMult != null)      bundle.explosiveMult *= m.explosiveMult;
+    if (m.tdMult != null)             bundle.tdMult *= m.tdMult;
+    if (m.tdMultBw20s != null)        bundle.tdMultBw20s *= m.tdMultBw20s;
+    if (m.incompleteMult != null)     bundle.incompleteMult *= m.incompleteMult;
+    if (m.sackIntMult != null)        bundle.sackIntMult *= m.sackIntMult;
+    if (m.scrambleConvert != null)    bundle.scrambleConvert += m.scrambleConvert;
+    if (m.forceExplosiveRate != null) bundle.forceExplosiveRate = m.forceExplosiveRate;
+    if (m.forceSuccessRate != null)   bundle.forceSuccessRate = m.forceSuccessRate;
+    if (m.alwaysTD)                   bundle.alwaysTD = true;
+  };
+
+  applyMods(play.mods);
+  if (play.type === 'pass') {
+    applyMods(roster.QB?.mods);
+    applyMods(roster.WR?.mods);
+  } else if (play.type === 'run') {
+    applyMods(roster.RB?.mods);
+  }
+  return bundle;
+}
+
+// ============================================================================
+// SAMPLING HELPERS
+// ============================================================================
+
+function sampleDist(dist) {
+  if (!dist || dist.length === 0) return 0;
+  const total = dist.reduce((s, [,w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [yards, weight] of dist) { r -= weight; if (r <= 0) return yards; }
+  return dist[dist.length - 1][0];
+}
+
+// Split a distribution by whether yards >= threshold. Returns [explosiveDist, nonExplosiveDist].
+function splitDistByExplosive(dist, threshold = 10) {
+  const exp = [], nonExp = [];
+  for (const pair of dist) { (pair[0] >= threshold ? exp : nonExp).push(pair); }
+  return [exp, nonExp];
+}
+
+function distWeightSum(dist) { return dist ? dist.reduce((s,[,w]) => s + w, 0) : 0; }
+
+function sampleCategorical(obj) {
+  const entries = Object.entries(obj);
+  const total = entries.reduce((s, [,w]) => s + w, 0);
+  if (total <= 0) return entries[0][0];
+  let r = Math.random() * total;
+  for (const [key, weight] of entries) { r -= weight; if (r <= 0) return key; }
+  return entries[entries.length - 1][0];
+}
+
+// ============================================================================
+// FG & CLOCK
+// ============================================================================
+
+function fgProb(yardline) {
+  const dist = 100 - yardline + 17;
+  if (dist < 30) return 0.98;
+  if (dist < 40) return 0.88;
+  if (dist < 50) return 0.74;
+  if (dist < 55) return 0.58;
+  if (dist < 60) return 0.42;
+  return 0.25;
+}
+
+function clockUsage(playType, outcome, wentOB) {
+  const prePlay = 8 + Math.floor(Math.random() * 5);
+  let playTime;
+  if (playType === 'run')                                   playTime = 4 + Math.floor(Math.random() * 3);
+  else if (outcome === 'incompletion')                      playTime = 3;
+  else if (outcome === 'sack' || outcome === 'sack_fumble') playTime = 5;
+  else if (outcome === 'scramble')                          playTime = 6 + Math.floor(Math.random() * 3);
+  else                                                      playTime = 5 + Math.floor(Math.random() * 3);
+  let stopsClock = false;
+  if (outcome === 'incompletion' || outcome === 'interception' || outcome === 'sack_fumble' || outcome === 'touchdown') stopsClock = true;
+  if (wentOB) stopsClock = true;
+  return stopsClock ? { total: playTime, stops: true } : { total: playTime + prePlay, stops: false };
+}
+
+function outOfBoundsChance(playType, clock) {
+  const base = playType === 'pass' ? 0.18 : 0.10;
+  const urgency = Math.max(0, Math.min(1, (120 - clock) / 120));
+  return Math.min(0.5, base + base * urgency * 1.2);
+}
+
+// ---- Utilities ----
+function ord(n) { return ['','1st','2nd','3rd','4th'][n] || n + 'th'; }
+function fieldLabel(yl) { return yl >= 50 ? `Opp ${100-yl}` : `Own ${yl}`; }
+function fmtClock(s) {
+  if (s <= 0) return '0:00';
+  const m = Math.floor(s/60); const sec = s%60;
+  return `${m}:${sec<10?'0':''}${sec}`;
+}
+function situationLabel(sit) {
+  return { '1st_10':'1st & 10', '2nd_short':'2nd & Short', '2nd_medium':'2nd & Medium', '2nd_long':'2nd & Long',
+           '3rd_short':'3rd & Short', '3rd_medium':'3rd & Medium', '3rd_long':'3rd & Long', 'inside_5':'Inside the 5' }[sit] || sit;
+}
+
+// ============================================================================
+// RESOLVE PLAY
+// ============================================================================
+
+function resolvePlay(play, G, roster) {
+  const { zone, sit } = classifySituation(G.down, G.distance, G.yardline);
+  const playType = play.type;
+  const bundle = buildModBundle(play, roster);
+
+  // --- PRIMARY ROLL: success / fail ---
+  let baseSr = PASS_FAIL_RATES[playType][zone][sit];
+  if (bundle.forceSuccessRate != null) baseSr = bundle.forceSuccessRate;
+  // Apply additive modifiers after override for the edge case where QB/WR still shift Go-For-It-All
+  const sr = Math.max(0.02, Math.min(0.98, baseSr + bundle.srMod));
+  let isSuccess = Math.random() < sr;
+
+  // --- Scramble conversion (gunslinger-type): convert some fails into scrambles ---
+  let forceScramble = false;
+  if (!isSuccess && playType === 'pass' && bundle.scrambleConvert > 0) {
+    if (Math.random() < bundle.scrambleConvert) forceScramble = true;
+  }
+
+  // ============ SUCCESS TREE ============
+  if (isSuccess) {
+    if (playType === 'pass') {
+      // TD check (with tdMult)
+      let tdRate = TD_RATE[zone][sit] * bundle.tdMult;
+      if (zone === 'bw20s') tdRate *= bundle.tdMultBw20s;
+      if (bundle.alwaysTD) tdRate = 1.0;
+      if (Math.random() < Math.min(1, tdRate)) {
+        return { play, playType, primary: 'success', outcome: 'touchdown', yards: 100 - G.yardline, turnover: false, wentOB: false, zone, sit };
+      }
+      // Non-TD completion: sample yardage, potentially skewing by explosive modifiers
+      const distRaw = zone === 'bw20s' ? COMPLETION_YARDS_BW_20S[sit]
+                    : zone === 'rz'    ? COMPLETION_YARDS_RZ[sit]
+                    :                    COMPLETION_YARDS_INSIDE_5[sit];
+      const yards = sampleWithExplosiveMods(distRaw, bundle);
+      const wentOB = Math.random() < outOfBoundsChance('pass', G.clock);
+      return { play, playType, primary: 'success', outcome: 'completion', yards, turnover: false, wentOB, zone, sit };
+    } else {
+      // RUN success
+      // alwaysTD is a pass-play-only thing for now, but respect it if set
+      if (bundle.alwaysTD) {
+        return { play, playType, primary: 'success', outcome: 'touchdown', yards: 100 - G.yardline, turnover: false, wentOB: false, zone, sit };
+      }
+      // Run TD: we still use the pass TD_RATE schema? No — runs handle TDs by crossing goal line in yardage sampling
+      // But apply tdMult as a small bump to explosive distribution (already in explosiveMult territory)
+      const distRaw = zone === 'bw20s' ? RUN_YARDS_SUCCESS_BW_20S[sit]
+                    : zone === 'rz'    ? RUN_YARDS_SUCCESS_RZ[sit]
+                    :                    RUN_YARDS_INSIDE_5_SUCCESS[sit];
+      const yards = sampleWithExplosiveMods(distRaw, bundle);
+      const wentOB = Math.random() < outOfBoundsChance('run', G.clock);
+      const crossed = (G.yardline + yards) >= 100;
+      // RB tdMult: if run would score, apply tdMult as a probability to *keep* the TD; if tdMult < 1, sometimes "stopped short"
+      // Simpler: treat tdMult as a *re-roll* when the yards would carry across the goal line
+      if (crossed && bundle.tdMult !== 1) {
+        const keepTD = Math.random() < bundle.tdMult;
+        if (!keepTD) {
+          // clip yards to leave the ball at the 1-yard line (yardline = 99)
+          const clipped = 99 - G.yardline;
+          return { play, playType, primary: 'success', outcome: 'run_success', yards: Math.max(0, clipped), turnover: false, wentOB: false, zone, sit };
+        }
+      }
+      if (crossed) {
+        return { play, playType, primary: 'success', outcome: 'touchdown', yards: 100 - G.yardline, turnover: false, wentOB: false, zone, sit };
+      }
+      return { play, playType, primary: 'success', outcome: 'run_success', yards, turnover: false, wentOB, zone, sit };
+    }
+  }
+
+  // ============ FAIL TREE ============
+  if (playType === 'pass') {
+    if (forceScramble) {
+      const yards = 4 + Math.floor(Math.random() * 6); // placeholder until scramble distribution lands
+      const wentOB = Math.random() < outOfBoundsChance('pass', G.clock);
+      return { play, playType, primary: 'fail', outcome: 'scramble', yards, turnover: false, wentOB, zone, sit };
+    }
+    // Apply modifier weighting to the fail breakdown
+    const base = PASS_FAIL_BREAKDOWN[zone][sit];
+    const weighted = {
+      incompletion: base.incompletion * bundle.incompleteMult,
+      interception: base.interception * bundle.sackIntMult,
+      sack:         base.sack         * bundle.sackIntMult,
+      sack_fumble:  base.sack_fumble  * bundle.sackIntMult,
+      scramble:     base.scramble,
+    };
+    const failType = sampleCategorical(weighted);
+    if (failType === 'incompletion') return { play, playType, primary: 'fail', outcome: 'incompletion', yards: 0, turnover: false, wentOB: false, zone, sit };
+    if (failType === 'interception') return { play, playType, primary: 'fail', outcome: 'interception', yards: 0, turnover: true, wentOB: false, zone, sit };
+    if (failType === 'sack')         return { play, playType, primary: 'fail', outcome: 'sack', yards: SACK_YARDS, turnover: false, wentOB: false, zone, sit };
+    if (failType === 'sack_fumble')  return { play, playType, primary: 'fail', outcome: 'sack_fumble', yards: SACK_YARDS, turnover: true, wentOB: false, zone, sit };
+    if (failType === 'scramble') {
+      const yards = 4 + Math.floor(Math.random() * 6);
+      const wentOB = Math.random() < outOfBoundsChance('pass', G.clock);
+      return { play, playType, primary: 'fail', outcome: 'scramble', yards, turnover: false, wentOB, zone, sit };
+    }
+  } else {
+    // RUN fail
+    const distRaw = zone === 'bw20s' ? RUN_YARDS_FAIL_BW_20S[sit]
+                  : zone === 'rz'    ? RUN_YARDS_FAIL_RZ[sit]
+                  :                    RUN_YARDS_INSIDE_5_FAIL[sit];
+    const yards = sampleDist(distRaw);
+    const wentOB = Math.random() < outOfBoundsChance('run', G.clock);
+    return { play, playType, primary: 'fail', outcome: 'run_fail', yards, turnover: false, wentOB, zone, sit };
+  }
+}
+
+// Sample a distribution while applying explosiveMult / forceExplosiveRate modifiers.
+// Splits the raw dist into explosive (>=10) and non-explosive (<10), re-weights the two halves, samples.
+function sampleWithExplosiveMods(dist, bundle) {
+  if (!dist || dist.length === 0) return 0;
+  const [expDist, nonExpDist] = splitDistByExplosive(dist, 10);
+  if (expDist.length === 0 || nonExpDist.length === 0) {
+    // degenerate — just sample raw
+    return sampleDist(dist);
+  }
+  const totalW = distWeightSum(dist);
+  const expW = distWeightSum(expDist);
+  const baseExpRate = expW / totalW;
+
+  let targetExpRate;
+  if (bundle.forceExplosiveRate != null) {
+    targetExpRate = bundle.forceExplosiveRate * bundle.explosiveMult;
+  } else {
+    targetExpRate = baseExpRate * bundle.explosiveMult;
+  }
+  targetExpRate = Math.max(0, Math.min(0.98, targetExpRate));
+
+  // Pick tree by target rate, then sample within it
+  if (Math.random() < targetExpRate) return sampleDist(expDist);
+  return sampleDist(nonExpDist);
+}
+
+// ============================================================================
+// STATE
+// ============================================================================
+
+let record = { wins: 0, ties: 0, losses: 0, history: [] };
+let G = null;
+let draftState = null;
+let roster = null;
+let splashHTML = '';
+let logText = '';
+let isAnimating = false;
+
+function initialState() {
+  return {
+    you: 14, them: 17, clock: 120, timeouts: 3,
+    down: 1, distance: 10, yardline: 25,
+    phase: 'offense', gameOver: false, clockRunning: false,
+    fourthDownAttempt: false,
+  };
+}
+
+function randomDraftOptions() {
+  // Pick 2 from each position (currently only 2 exist per position, so all are offered)
+  return {
+    QB: [...PLAYERS.QB],
+    RB: [...PLAYERS.RB],
+    WR: [...PLAYERS.WR],
+  };
+}
+
+// ============================================================================
+// RENDER
+// ============================================================================
+
+function renderRecordStrip() {
+  const wrap = document.getElementById('record-strip-wrap');
+  const total = record.wins + record.ties + record.losses;
+  if (total === 0) { wrap.innerHTML = ''; return; }
+  const scoreRate = Math.round(((record.wins + record.ties) / total) * 100);
+  const dots = record.history.slice(-10).map(r => {
+    const cls = r === 'W' ? 'win' : r === 'T' ? 'tie' : 'loss';
+    return `<div class="record-dot ${cls}"></div>`;
+  }).join('');
+  wrap.innerHTML = `
+    <div class="record-strip">
+      <div class="record-left">
+        <div class="record-stat"><span class="record-val">${record.wins}</span><span class="record-lbl">W</span></div>
+        <div class="record-stat"><span class="record-val">${record.ties}</span><span class="record-lbl">T</span></div>
+        <div class="record-stat"><span class="record-val">${record.losses}</span><span class="record-lbl">L</span></div>
+        <div class="record-stat"><span class="record-val">${scoreRate}%</span><span class="record-lbl">score rate</span></div>
+        <div class="record-dots">${dots}</div>
+      </div>
+      <button class="btn-record-reset" onclick="resetRecord()">clear</button>
+    </div>`;
+}
+
+function renderPregame() {
+  document.getElementById('app').innerHTML = `
+    <div class="pregame">
+      <div class="pregame-eyebrow">Championship game · 4th quarter</div>
+      <div class="pregame-title">Two-Minute Drill</div>
+      <div class="pregame-sub">The season's on the line. Get your offense down the field<br>and find a way to score before the clock hits zero.</div>
+      <div class="pregame-matchup">
+        <div class="team-pill team-you">You · 14</div>
+        <div class="vs-divider">VS</div>
+        <div class="team-pill team-them">Opponent · 17</div>
+      </div>
+      <div class="pregame-situation">
+        <div class="situation-line"><span class="situation-key">Time remaining</span><span class="situation-val">2:00</span></div>
+        <div class="situation-line"><span class="situation-key">Starting position</span><span class="situation-val">Own 25</span></div>
+        <div class="situation-line"><span class="situation-key">Timeouts</span><span class="situation-val">3</span></div>
+        <div class="situation-line"><span class="situation-key">You need</span><span class="situation-val">FG to tie · TD to win</span></div>
+      </div>
+      <div><button class="btn-start" onclick="startDraft()">Draft your offense →</button></div>
+    </div>`;
+}
+
+function renderDraft() {
+  const positions = [
+    { key: 'QB', label: 'Quarterback' },
+    { key: 'RB', label: 'Running back' },
+    { key: 'WR', label: 'Wide receiver' },
+  ];
+  const allPicked = positions.every(p => draftState.picks[p.key]);
+
+  const sections = positions.map(pos => {
+    const options = draftState.options[pos.key];
+    const picked = draftState.picks[pos.key];
+    return `
+      <div class="draft-section">
+        <div class="draft-section-label">Pick one ${pos.label.toLowerCase()}</div>
+        <div class="draft-pair">
+          ${options.map(p => `
+            <div class="player-card ${picked?.id === p.id ? 'selected' : ''}" onclick="pickPlayer('${pos.key}', '${p.id}')">
+              <div class="player-name">${p.name}</div>
+              <div class="player-pos">${p.pos}</div>
+              <ul class="player-traits">
+                ${p.traits.map(t => `
+                  <li class="trait-${t.kind}">
+                    <span class="trait-dot ${t.kind}"></span>
+                    <span>${t.text}</span>
+                  </li>`).join('')}
+              </ul>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('app').innerHTML = `
+    <div class="draft-panel">
+      <div class="draft-eyebrow">Pregame · build your squad</div>
+      <div class="draft-title">Draft</div>
+      <div class="draft-sub">Pick one of each position. Your picks modify every roll this drive.</div>
+      ${sections}
+      <div style="margin-top: 1rem;">
+        <button class="btn-start" onclick="confirmDraft()" ${allPicked?'':'disabled'}>
+          ${allPicked ? 'Take the field →' : 'Pick all three to continue'}
+        </button>
+      </div>
+    </div>`;
+}
+
+function splash(msg, cls, clickable = false) {
+  splashHTML = `<div class="result-splash ${cls}">${msg}</div>`;
+  const el = document.getElementById('result-splash-slot');
+  if (el) el.innerHTML = splashHTML;
+}
+
+function setLog(msg) {
+  logText = msg;
+  const el = document.getElementById('play-log');
+  if (el) el.textContent = msg;
+}
+
+function rosterPillRow() {
+  if (!roster) return '';
+  return `
+    <div class="roster-pill-row">
+      <div class="roster-pill"><span class="pos">QB</span><span class="nm">${roster.QB.name}</span></div>
+      <div class="roster-pill"><span class="pos">RB</span><span class="nm">${roster.RB.name}</span></div>
+      <div class="roster-pill"><span class="pos">WR</span><span class="nm">${roster.WR.name}</span></div>
+    </div>`;
+}
+
+function renderGame() {
+  const fgDist = 100 - G.yardline + 17;
+  const fgPct = Math.round(fgProb(G.yardline) * 100);
+  const tiesWithFG = (G.you + 3) === G.them;
+  const winsWithFG = (G.you + 3) > G.them;
+  const fgOutcome = winsWithFG ? 'wins it' : tiesWithFG ? 'ties it' : 'still down';
+  const fgInRange = fgDist <= 60;
+  const diff = G.them - G.you;
+  const diffLabel = diff > 0 ? `down by ${diff} — need a score` : diff < 0 ? `up by ${-diff}` : 'tied';
+  const markerPct = Math.max(2, Math.min(98, G.yardline));
+
+  const { zone, sit } = classifySituation(G.down, G.distance, G.yardline);
+  const sitLabel = situationLabel(sit);
+  const zoneLabel = zone === 'inside_5' ? 'Inside 5' : zone === 'rz' ? 'Red Zone' : 'Bw 20s';
+
+  const fourthLabel = G.fourthDownAttempt ? `<div class="fourth-down-badge">4th down — convert or lose the drive</div>` : '';
+
+  // Build play buttons from the PLAYS list
+  const playCards = PLAYS.map(p => {
+    const tag = p.type === 'run' ? '<span class="play-type-tag tag-run">Run</span>' : '<span class="play-type-tag tag-pass">Pass</span>';
+    const mods = p.displayMods.map(m => `<li class="trait-${m.kind}"><span class="trait-dot ${m.kind}" style="display:inline-block;width:4px;height:4px;border-radius:50%;margin-right:4px;vertical-align:middle;"></span>${m.text}</li>`).join('');
+    return `
+      <button class="play-btn ${p.type}" onclick="callPlay('${p.id}')" ${isAnimating?'disabled':''}>
+        <div class="play-name">${p.name} ${tag}</div>
+        <ul class="play-mods">${mods}</ul>
+      </button>`;
+  }).join('');
+
+  let mainPanel = '';
+  if (G.phase === 'offense') {
+    mainPanel = `
+      ${fourthLabel}
+      <div class="section-label">Play call</div>
+      <div class="play-grid">${playCards}</div>
+      <div class="kick-btn-row">
+        <button class="kick-btn" onclick="kickFG()" ${fgInRange&&!isAnimating?'':'disabled'}>
+          <div>Kick field goal</div>
+          <div class="kick-desc">${fgInRange ? `${fgDist} yds — ~${fgPct}%, ${fgOutcome}` : `${fgDist} yds — out of range`}</div>
+        </button>
+      </div>
+      <div class="timeout-row">
+        <button class="timeout-btn" onclick="callTimeout()" ${G.timeouts<=0||!G.clockRunning||isAnimating?'disabled':''}>
+          Call timeout (${G.timeouts})
+        </button>
+        <button class="timeout-btn" onclick="spike()" ${G.clock<10||G.fourthDownAttempt||isAnimating?'disabled':''}>
+          Spike ball (2s, use a down)
+        </button>
+      </div>`;
+  } else if (G.phase === 'fourth_decision') {
+    mainPanel = `
+      <div class="section-label">4th down</div>
+      <div class="play-grid">
+        <button class="play-btn" onclick="fourth('go')" ${isAnimating?'disabled':''}>
+          <div class="play-name">Go for it</div>
+          <ul class="play-mods"><li class="trait-neutral">${G.distance} to convert</li></ul>
+        </button>
+        <button class="play-btn" onclick="fourth('fg')" ${isAnimating?'disabled':''}>
+          <div class="play-name">Field goal</div>
+          <ul class="play-mods"><li class="trait-neutral">${fgDist} yds — ~${fgPct}%, ${fgOutcome}</li></ul>
+        </button>
+      </div>`;
+  }
+
+  document.getElementById('app').innerHTML = `
+    ${rosterPillRow()}
+    <div class="scoreboard" id="scoreboard">
+      <div class="sb-top">
+        <div>
+          <div id="clock-display" class="clock ${G.clock<=30?'urgent':''}">${fmtClock(G.clock)}</div>
+          <div class="clock-label">4th quarter</div>
+        </div>
+        <div class="score-box">
+          <div class="score-line">
+            <div class="score-you"><div class="score-team">You</div></div>
+            <div class="score-you"><div class="score-num">${G.you}</div></div>
+          </div>
+          <div class="score-line">
+            <div class="score-them"><div class="score-team">Opp</div></div>
+            <div class="score-them"><div class="score-num">${G.them}</div></div>
+          </div>
+          <div class="score-diff">${diffLabel}</div>
+        </div>
+      </div>
+      <div class="field-viz">
+        <div class="field-midline"></div>
+        <div class="field-marker" id="field-marker" style="left: ${markerPct}%"></div>
+      </div>
+      <div class="down-bar">
+        <div class="down-bar-left">
+          <span class="badge badge-down" id="badge-down">${ord(G.down)} & ${G.distance}</span>
+          <span class="badge badge-field" id="badge-field">${fieldLabel(G.yardline)}</span>
+          <span class="badge badge-to">${G.timeouts} TO</span>
+          <span class="badge badge-sit">${sitLabel} · ${zoneLabel}</span>
+        </div>
+        <button class="btn-restart-small" onclick="resetGame()">↺ Restart</button>
+      </div>
+    </div>
+    <div id="result-splash-slot">${splashHTML}</div>
+    <div class="play-log" id="play-log">${logText}</div>
+    <div>${mainPanel}</div>`;
+}
+
+function renderGameover(win, reason) {
+  const headlines = {
+    td: ['Touchdown wins it', 'You drove the length of the field with the clock running out.'],
+    fg_win: ['Field goal wins it!', 'Cool under pressure — split the uprights to steal the game.'],
+    fg_tie: ['Field goal ties it!', 'Clutch kick — headed to overtime.'],
+    fg_short: ['FG was good, but you needed the TD.', 'Short of the score you came for.'],
+    fg_miss: ['Field goal no good.', 'Everything came down to the kick, and it drifted wide.'],
+    turnover: ['Turnover ends the drive.', 'Every possession is precious in a two-minute drill.'],
+    turnover_on_downs: ['Turnover on downs.', 'Short of the sticks when it mattered.'],
+    clock: ['Clock hit zero.', "Couldn't get far enough fast enough."],
+    safety: ['Safety.', 'Pinned against your own end zone and paid for it.'],
+  };
+  const [title, sub] = headlines[reason] || ['Drive over.', ''];
+  const panelClass = win ? 'win' : 'loss';
+  const eyebrow = win ? 'Drive complete' : 'Drive over';
+
+  document.getElementById('app').innerHTML = `
+    ${rosterPillRow()}
+    <div class="gameover-panel ${panelClass}">
+      <div class="gameover-eyebrow">${eyebrow}</div>
+      <div class="gameover-headline ${win?'win':'loss'}">${title}</div>
+      <div class="gameover-final">Final · You ${G.you} — Opp ${G.them}</div>
+      <div class="gameover-sub">${sub}</div>
+      <div class="gameover-actions">
+        <button class="btn-reset primary" onclick="startDraft()">New drive · re-draft</button>
+        <button class="btn-reset" onclick="replayWithSameRoster()">Replay · same squad</button>
+        <button class="btn-reset" onclick="goToPregame()">Back to menu</button>
+      </div>
+    </div>`;
+}
+
+// ============================================================================
+// ANIMATION UTILITIES
+// ============================================================================
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function flashScoreboard(cls) {
+  const sb = document.getElementById('scoreboard');
+  if (!sb) return;
+  sb.classList.remove('flash-bad', 'flash-good');
+  void sb.offsetWidth; // re-trigger animation
+  sb.classList.add(cls);
+  setTimeout(() => sb.classList.remove(cls), 700);
+}
+
+async function tickYardage(startYardline, endYardline, splashTemplate) {
+  // Animate the field marker AND yardline badge one yard at a time.
+  const step = endYardline > startYardline ? 1 : -1;
+  const marker = document.getElementById('field-marker');
+  const fieldBadge = document.getElementById('badge-field');
+  const splashEl = document.querySelector('#result-splash-slot .result-splash');
+  let cur = startYardline;
+  while (cur !== endYardline) {
+    cur += step;
+    if (marker) marker.style.left = Math.max(2, Math.min(98, cur)) + '%';
+    if (fieldBadge) fieldBadge.textContent = fieldLabel(cur);
+    if (splashEl) {
+      const gained = cur - startYardline;
+      splashEl.textContent = splashTemplate(gained);
+    }
+    await sleep(TICK_MS);
+  }
+}
+
+// ============================================================================
+// GAME FLOW
+// ============================================================================
+
+function startGame() {
+  G = initialState();
+  splashHTML = '';
+  logText = "Two minutes, three timeouts, down by 3 at your own 25. Let's drive.";
+  isAnimating = false;
+  renderGame();
+}
+
+function goToPregame() { G = null; roster = null; draftState = null; renderPregame(); renderRecordStrip(); }
+
+function startDraft() {
+  draftState = { options: randomDraftOptions(), picks: { QB: null, RB: null, WR: null } };
+  renderDraft();
+}
+
+function pickPlayer(posKey, playerId) {
+  const player = PLAYERS[posKey].find(p => p.id === playerId);
+  draftState.picks[posKey] = player;
+  renderDraft();
+}
+
+function confirmDraft() {
+  roster = { QB: draftState.picks.QB, RB: draftState.picks.RB, WR: draftState.picks.WR };
+  startGame();
+}
+
+function replayWithSameRoster() { startGame(); }
+
+function resetGame() { startGame(); }
+
+function resetRecord() { record = { wins:0, ties:0, losses:0, history:[] }; renderRecordStrip(); }
+
+function recordResult(r) {
+  if (r === 'W') record.wins++; else if (r === 'T') record.ties++; else record.losses++;
+  record.history.push(r);
+  if (record.history.length > 20) record.history = record.history.slice(-20);
+  renderRecordStrip();
+}
+
+async function callPlay(playId) {
+  if (G.gameOver || isAnimating) return;
+  const play = PLAYS.find(p => p.id === playId);
+  if (!play) return;
+  isAnimating = true;
+
+  const r = resolvePlay(play, G, roster);
+  const clk = clockUsage(play.type, r.outcome, r.wentOB);
+  G.clock = Math.max(0, G.clock - clk.total);
+  G.clockRunning = !clk.stops;
+
+  const wasFourthDown = G.fourthDownAttempt;
+  G.fourthDownAttempt = false;
+
+  renderGame();
+
+  // ---- Phase 1: announce outcome ----
+  const ptLabel = play.type === 'run' ? 'Run' : 'Pass';
+  const { sit } = classifySituation(G.down, G.distance, G.yardline);
+
+  // Terminal bad outcomes
+  if (r.outcome === 'interception') {
+    splash(`${play.name} INTERCEPTED!`, 'result-bad');
+    flashScoreboard('flash-bad');
+    setLog(`Pass picked off. Drive over.`);
+    await sleep(FAIL_SPLASH_HOLD_MS + 400);
+    isAnimating = false;
+    endGame(false, 'turnover');
+    return;
+  }
+  if (r.outcome === 'sack_fumble') {
+    splash(`Sack and fumble — defense recovers!`, 'result-bad');
+    flashScoreboard('flash-bad');
+    setLog(`Sack-fumble. Drive over.`);
+    await sleep(FAIL_SPLASH_HOLD_MS + 400);
+    isAnimating = false;
+    endGame(false, 'turnover');
+    return;
+  }
+
+  // Phase 1 announce (before the yardage ticks)
+  if (r.outcome === 'touchdown') {
+    splash(`${play.name} — complete!`, 'result-ok');
+    await sleep(PRE_TICK_PAUSE_MS);
+    const startYl = G.yardline;
+    await tickYardage(startYl, 100, (g) => `${ptLabel} gains ${g} yards...`);
+    G.yardline = 100;
+    G.you += 7;
+    splash(`TOUCHDOWN! ${play.name} to the house!`, 'result-good');
+    flashScoreboard('flash-good');
+    renderGame();
+    setLog(`${ptLabel} scored from ${fieldLabel(startYl)}.`);
+    await sleep(600);
+    isAnimating = false;
+    endGame(true, 'td');
+    return;
+  }
+
+  if (r.outcome === 'incompletion') {
+    splash(`${play.name} — incomplete.`, 'result-bad');
+    setLog(`Pass falls incomplete. Clock stops.`);
+    await sleep(FAIL_SPLASH_HOLD_MS);
+  } else if (r.outcome === 'sack') {
+    splash(`${play.name} — SACKED!`, 'result-bad');
+    flashScoreboard('flash-bad');
+    setLog(`Sack. Lost ${Math.abs(r.yards)} yards.`);
+    await sleep(PRE_TICK_PAUSE_MS);
+    const startYl = G.yardline;
+    await tickYardage(startYl, startYl + r.yards, (g) => `Sack — ${g} yards...`);
+    G.yardline = startYl + r.yards;
+  } else if (r.outcome === 'scramble') {
+    splash(`${play.name} — pocket collapses, QB escapes!`, 'result-big');
+    await sleep(PRE_TICK_PAUSE_MS);
+    const startYl = G.yardline;
+    await tickYardage(startYl, startYl + r.yards, (g) => `Scramble for ${g} yard${g===1?'':'s'}...`);
+    G.yardline = startYl + r.yards;
+  } else if (r.outcome === 'completion') {
+    splash(`${play.name} — complete!`, 'result-ok');
+    await sleep(PRE_TICK_PAUSE_MS);
+    const startYl = G.yardline;
+    const endYl = startYl + r.yards;
+    if (r.yards !== 0) {
+      await tickYardage(startYl, endYl, (g) => `Catch — ${g >= 0 ? '+' : ''}${g} yard${Math.abs(g)===1?'':'s'}...`);
+    } else {
+      await sleep(150);
+    }
+    G.yardline = endYl;
+  } else if (r.outcome === 'run_success' || r.outcome === 'run_fail') {
+    const label = r.outcome === 'run_success' ? 'it\'s working!' : 'hits a wall.';
+    splash(`${play.name} — ${label}`, r.yards > 0 ? 'result-ok' : 'result-bad');
+    if (r.yards < 0) flashScoreboard('flash-bad');
+    await sleep(PRE_TICK_PAUSE_MS);
+    const startYl = G.yardline;
+    const endYl = startYl + r.yards;
+    if (r.yards !== 0) {
+      await tickYardage(startYl, endYl, (g) => `Run — ${g >= 0 ? '+' : ''}${g} yard${Math.abs(g)===1?'':'s'}...`);
+    } else {
+      await sleep(150);
+    }
+    G.yardline = endYl;
+  }
+
+  // ---- Phase 2: resolve down / distance / game state ----
+  setLog(`${play.name} vs ${situationLabel(sit)} — ${r.outcome.replace('_', ' ')} for ${r.yards >= 0 ? '+' : ''}${r.yards} yards${r.wentOB ? ' (OB)' : ''}.`);
+
+  // Safety check
+  if (G.yardline < 1) {
+    G.them += 2;
+    splash(`Safety — defense scores 2`, 'result-bad');
+    flashScoreboard('flash-bad');
+    renderGame();
+    await sleep(700);
+    isAnimating = false;
+    endGame(false, 'safety');
+    return;
+  }
+
+  const convertedFirstDown = r.yards >= G.distance;
+
+  if (wasFourthDown && !convertedFirstDown) {
+    splash(`Failed to convert. Turnover on downs.`, 'result-bad');
+    flashScoreboard('flash-bad');
+    renderGame();
+    await sleep(700);
+    isAnimating = false;
+    endGame(false, 'turnover_on_downs');
+    return;
+  }
+
+  if (convertedFirstDown) {
+    G.down = 1; G.distance = Math.min(10, 100 - G.yardline);
+    splash(`${wasFourthDown ? '4th DOWN CONVERSION! ' : 'First down! '}${r.yards} yards — clock ${fmtClock(G.clock)}`, 'result-good');
+    flashScoreboard('flash-good');
+  } else {
+    G.down++;
+    G.distance -= r.yards;
+  }
+
+  if (G.clock <= 0) {
+    splash('Clock expires on the play.', 'result-bad');
+    renderGame();
+    await sleep(600);
+    isAnimating = false;
+    endGame(false, 'clock');
+    return;
+  }
+
+  if (!convertedFirstDown && G.down === 4) {
+    splash(`${r.yards>=0?'+'+r.yards:r.yards} yds — 4th & ${G.distance}, clock ${fmtClock(G.clock)}`, 'result-ok');
+    G.phase = 'fourth_decision';
+    isAnimating = false;
+    renderGame();
+    return;
+  }
+
+  if (!convertedFirstDown) {
+    splash(`${r.yards>=0?'+'+r.yards:r.yards} yds — ${ord(G.down)} & ${G.distance}, clock ${fmtClock(G.clock)}`, r.yards > 0 ? 'result-ok' : 'result-bad');
+  }
+  isAnimating = false;
+  renderGame();
+}
+
+async function kickFG() {
+  if (isAnimating) return;
+  const dist = 100 - G.yardline + 17;
+  if (dist > 60) return;
+  isAnimating = true;
+  G.clock = Math.max(0, G.clock - 12);
+  const made = Math.random() < fgProb(G.yardline);
+  if (made) {
+    G.you += 3;
+    if (G.you > G.them) {
+      splash(`${dist}-yard FG GOOD — YOU WIN!`, 'result-good');
+      flashScoreboard('flash-good');
+      renderGame();
+      await sleep(700);
+      isAnimating = false;
+      endGame(true, 'fg_win'); return;
+    }
+    if (G.you === G.them) {
+      splash(`${dist}-yard FG GOOD — tied, heading to OT!`, 'result-good');
+      flashScoreboard('flash-good');
+      renderGame();
+      await sleep(700);
+      isAnimating = false;
+      endGame(true, 'fg_tie'); return;
+    }
+    splash(`${dist}-yard FG GOOD, but still down.`, 'result-ok');
+    renderGame();
+    await sleep(700);
+    isAnimating = false;
+    endGame(false, 'fg_short'); return;
+  } else {
+    splash(`${dist}-yard FG NO GOOD.`, 'result-bad');
+    flashScoreboard('flash-bad');
+    renderGame();
+    await sleep(700);
+    isAnimating = false;
+    endGame(false, 'fg_miss');
+  }
+}
+
+function callTimeout() {
+  if (G.timeouts <= 0 || !G.clockRunning || isAnimating) return;
+  G.timeouts--;
+  G.clockRunning = false;
+  splash(`Timeout — clock stopped`, 'result-neutral');
+  setLog('Timeout called.');
+  renderGame();
+}
+
+function spike() {
+  if (G.clock < 2 || isAnimating) return;
+  G.clock = Math.max(0, G.clock - 2);
+  G.clockRunning = false;
+  G.down++;
+  if (G.clock <= 0) { endGame(false, 'clock'); return; }
+  if (G.down === 4) {
+    splash(`Ball spiked — 4th & ${G.distance}, clock ${fmtClock(G.clock)}`, 'result-neutral');
+    setLog('Clock stopped by spike.');
+    G.phase = 'fourth_decision';
+    renderGame(); return;
+  }
+  splash(`Ball spiked — ${ord(G.down)} & ${G.distance}, clock ${fmtClock(G.clock)}`, 'result-neutral');
+  setLog('Clock stopped by spike.');
+  renderGame();
+}
+
+function fourth(choice) {
+  if (isAnimating) return;
+  if (choice === 'go') {
+    G.phase = 'offense';
+    G.fourthDownAttempt = true;
+    splash('Going for it on 4th — convert or lose the game.', 'result-neutral');
+    renderGame(); return;
+  }
+  if (choice === 'fg') { kickFG(); }
+}
+
+function endGame(win, reason) {
+  G.gameOver = true;
+  if (reason === 'td' || reason === 'fg_win') recordResult('W');
+  else if (reason === 'fg_tie') recordResult('T');
+  else recordResult('L');
+  renderGameover(win, reason);
+}
+
+// Boot
+renderPregame();
+renderRecordStrip();
+</script>
+</body>
+</html>
